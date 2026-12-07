@@ -59,9 +59,9 @@ jobs:
     - name: Check coverage threshold
       if: matrix.go-version == '1.23'
       run: |
-        COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | sed 's/%//')
+        COVERAGE=$(go tool cover -func=coverage.out | awk '/^total:/ {gsub(/%/, "", $3); print $3}')
         echo "Total coverage: $COVERAGE%"
-        if [ $(echo "$COVERAGE < 75" | awk '{print ($1 < $2)}') -eq 1 ]; then
+        if awk -v c="$COVERAGE" 'BEGIN {exit !(c < 75)}'; then
           echo "Error: Coverage $COVERAGE% is below required threshold of 75%"
           exit 1
         fi
