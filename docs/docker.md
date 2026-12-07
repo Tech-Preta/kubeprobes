@@ -2,12 +2,15 @@
 
 Este documento descreve como usar o Docker para executar o kubeprobes.
 
+A imagem final usa `gcr.io/distroless/static-debian12:nonroot`: binário estático,
+sem shell, rodando como usuário não-root. O build acontece em `golang:1.26-alpine`.
+
 ## Construir a imagem Docker
 
 Para construir a imagem Docker, execute o seguinte comando na raiz do projeto:
 
 ```sh
-docker build -t kubeprobes:1.2.0 .
+docker build -t kubeprobes:latest .
 ```
 
 # Como executar o kubeprobes via Docker
@@ -16,17 +19,17 @@ docker build -t kubeprobes:1.2.0 .
 
 ### Exibir ajuda geral
 ```sh
-docker run --rm kubeprobes:1.2.0 --help
+docker run --rm kubeprobes:latest --help
 ```
 
 ### Exibir informações de versão
 ```sh
-docker run --rm kubeprobes:1.2.0 version
+docker run --rm kubeprobes:latest version
 ```
 
 ### Exibir ajuda do comando scan
 ```sh
-docker run --rm kubeprobes:1.2.0 scan --help
+docker run --rm kubeprobes:latest scan --help
 ```
 
 ## Comando Scan - Análise de Probes
@@ -40,18 +43,16 @@ Monte seu kubeconfig local como volume e execute o scan:
 ```sh
 docker run --rm --network=host \
   -v $HOME/.kube/config:/kubeconfig:ro \
-  kubeprobes:1.2.0 scan --kubeconfig /kubeconfig
+  kubeprobes:latest scan --kubeconfig /kubeconfig
 ```
 
 ### Usando variável de ambiente KUBECONFIG
-
-Alternativamente, você pode usar a variável de ambiente KUBECONFIG:
 
 ```sh
 docker run --rm --network=host \
   -v $HOME/.kube/config:/kubeconfig:ro \
   -e KUBECONFIG=/kubeconfig \
-  kubeprobes:1.2.0 scan
+  kubeprobes:latest scan
 ```
 
 ### Analisar um namespace específico
@@ -59,15 +60,17 @@ docker run --rm --network=host \
 ```sh
 docker run --rm --network=host \
   -v $HOME/.kube/config:/kubeconfig:ro \
-  kubeprobes:1.2.0 scan --kubeconfig /kubeconfig --namespace NOME_DO_NAMESPACE
+  kubeprobes:latest scan --kubeconfig /kubeconfig --namespace NOME_DO_NAMESPACE
 ```
 
 ### Analisar todos os namespaces
 
+Use `--all-namespaces` (o antigo `--namespace ""` foi substituído):
+
 ```sh
 docker run --rm --network=host \
   -v $HOME/.kube/config:/kubeconfig:ro \
-  kubeprobes:1.2.0 scan --kubeconfig /kubeconfig --namespace ""
+  kubeprobes:latest scan --kubeconfig /kubeconfig --all-namespaces
 ```
 
 ### Scan com recomendações
@@ -75,7 +78,7 @@ docker run --rm --network=host \
 ```sh
 docker run --rm --network=host \
   -v $HOME/.kube/config:/kubeconfig:ro \
-  kubeprobes:1.2.0 scan --kubeconfig /kubeconfig --recommendation
+  kubeprobes:latest scan --kubeconfig /kubeconfig --recommendation
 ```
 
 ### Scan de um tipo específico de probe
@@ -83,66 +86,63 @@ docker run --rm --network=host \
 ```sh
 docker run --rm --network=host \
   -v $HOME/.kube/config:/kubeconfig:ro \
-  kubeprobes:1.2.0 scan --kubeconfig /kubeconfig --probe-type liveness
+  kubeprobes:latest scan --kubeconfig /kubeconfig --probe-type liveness
 ```
+
+### Saída JSON para CI
+
+```sh
+docker run --rm --network=host \
+  -v $HOME/.kube/config:/kubeconfig:ro \
+  kubeprobes:latest scan --kubeconfig /kubeconfig --all-namespaces --output json
+```
+
+O exit code é `1` quando há achados, então o container pode ser usado direto
+como gate de pipeline.
+
+## Dentro do cluster
+
+A imagem não precisa de kubeconfig quando roda num Pod: ela usa a conta de
+serviço (in-cluster config). Basta um ServiceAccount com `list` em pods.
 
 ## Comando Version
 
-### Versão detalhada
 ```sh
-docker run --rm kubeprobes:1.2.0 version
-```
-
-### Versão resumida (para scripts)
-```sh
-docker run --rm kubeprobes:1.2.0 version --output=short
-```
-
-### Versão em formato JSON
-```sh
-docker run --rm kubeprobes:1.2.0 version --output=json
+docker run --rm kubeprobes:latest version
+docker run --rm kubeprobes:latest version --output=short
+docker run --rm kubeprobes:latest version --output=json
 ```
 
 ### Exemplos de saída
 
 ```
-[WARNING] Pod default/vote-595d458c7c-fmj9g (container: vote) is missing a liveness probe
-[WARNING] Pod default/vote-595d458c7c-fmj9g (container: vote) is missing a readiness probe  
-[WARNING] Pod default/vote-595d458c7c-fmj9g (container: vote) is missing a startup probe
+⚠️  [MISSING LIVENESS PROBE] Pod default/vote-595d458c7c-fmj9g (container: vote)
+⚠️  [MISSING READINESS PROBE] Pod default/vote-595d458c7c-fmj9g (container: vote)
+⚠️  [INVALID STARTUP PROBE] Pod default/api-7d9c (container: api)
+   ❌ successThreshold must be 1 for a startup probe, got 2
 ```
 
 Se não houver pods no namespace:
+
 ```
 No pods found in namespace NOME_DO_NAMESPACE
 ```
 
 ## Comando Completion
 
-Gerar scripts de autocompletion:
-
 ```sh
-# Para bash
-docker run --rm kubeprobes:1.2.0 completion bash
-
-# Para zsh
-docker run --rm kubeprobes:1.2.0 completion zsh
-
-# Para fish
-docker run --rm kubeprobes:1.2.0 completion fish
-
-# Para PowerShell
-docker run --rm kubeprobes:1.2.0 completion powershell
+docker run --rm kubeprobes:latest completion bash
+docker run --rm kubeprobes:latest completion zsh
+docker run --rm kubeprobes:latest completion fish
+docker run --rm kubeprobes:latest completion powershell
 ```
 
 ## Dicas Avançadas
 
-Você pode combinar várias opções para análises mais específicas:
-
 ```sh
-# Exemplo completo: scan de probes de liveness com recomendações em namespace específico
 docker run --rm --network=host \
   -v $HOME/.kube/config:/kubeconfig:ro \
-  kubeprobes:1.2.0 scan \
+  kubeprobes:latest scan \
     --kubeconfig /kubeconfig \
     --namespace production \
     --probe-type liveness \
@@ -152,5 +152,5 @@ docker run --rm --network=host \
 Para ver todas as opções disponíveis de qualquer subcomando:
 
 ```sh
-docker run --rm kubeprobes:1.2.0 <subcomando> --help
+docker run --rm kubeprobes:latest <subcomando> --help
 ```
