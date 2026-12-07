@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"os"
 
 	"kubeprobes/internal/cli"
@@ -9,11 +11,11 @@ import (
 
 func main() {
 	if err := cli.Execute(); err != nil {
-		// Check if it's our custom error indicating probe issues found
-		if _, ok := err.(*scanner.ProbeIssuesFoundError); ok {
-			os.Exit(1)
+		// Probe findings are already reported by the scanner; just exit non-zero.
+		var issues *scanner.ProbeIssuesFoundError
+		if !errors.As(err, &issues) {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		}
-		// The error has already been displayed by cobra, so just exit
 		os.Exit(1)
 	}
 }
