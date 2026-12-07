@@ -29,20 +29,17 @@ flexible flag ordering, and both --flag=value and --flag value syntax.`,
   # Scan with detailed recommendations
   kubeprobes scan --recommendation
 
+  # Scan the whole cluster and emit JSON
+  kubeprobes scan --all-namespaces --output json
+
   # POSIX syntax: grouped short flags
   kubeprobes scan -rp liveness
 
-  # POSIX syntax: flexible flag order
-  kubeprobes scan -r --namespace test -p readiness
-
-  # Scan specific namespace for liveness probes only
-  kubeprobes scan --namespace my-app --probe-type liveness
-
-  # Scan using specific kubeconfig
-  kubeprobes scan --kubeconfig ~/.kube/prod-config
-
   # Check tool version
   kubeprobes version`,
+	// main prints the error once, so cobra should not print usage on runtime errors.
+	SilenceUsage:  true,
+	SilenceErrors: true,
 }
 
 // Execute executes the root command.
