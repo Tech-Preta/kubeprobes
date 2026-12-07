@@ -189,8 +189,6 @@ func TestVersionCommand_Examples(t *testing.T) {
 }
 
 func TestVersionCommand_ErrorHandling(t *testing.T) {
-    cmd := NewVersionCommand()
-
     // Test with various edge cases
     tests := []struct {
         name string
